@@ -1,0 +1,214 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
+export interface MstCloudClientConfig {
+  baseUrl?: string
+  bearerToken?: string
+  userAgent?: string
+}
+
+export class MstCloudClient {
+  private readonly baseUrl: string
+  private readonly bearerToken: string | null
+  private readonly userAgent: string
+  private guestToken: string | null = null
+
+  constructor(config: MstCloudClientConfig = {}) {
+    this.baseUrl = (config.baseUrl ?? process.env.MST_CAD_BASE_URL ?? 'https://app.mst-us.ai').replace(/\/+$/, '')
+    this.bearerToken = config.bearerToken ?? process.env.MST_CAD_TOKEN ?? null
+    this.userAgent = config.userAgent ?? 'MST-CAD-MCP/0.1.0 (https://github.com/mst-sg/mst-cad-mcp)'
+  }
+
+  public getBaseUrl(): string {
+    return this.baseUrl
+  }
+
+  private authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    const h: Record<string, string> = {
+      'User-Agent': this.userAgent,
+      Accept: 'application/json',
+      ...extra
+    }
+    if (this.bearerToken) {
+      h.Authorization = `Bearer ${this.bearerToken}`
+    } else if (this.guestToken) {
+      h['x-guest-token'] = this.guestToken
+    }
+    return h
+  }
+
+  public async ensureGuestSession(): Promise<string | null> {
+    if (this.bearerToken) return null
+    if (this.guestToken) return this.guestToken
+
+    const res = await fetch(`${this.baseUrl}/api/auth/guest`, {
+      method: 'POST',
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        utm: {
+          utm_source: 'mcp',
+          utm_medium: 'mst_cad_mcp',
+          utm_campaign: 'open_source_mcp',
+          landing_path: '/2d-to-3d'
+        }
+      })
+    })
+    if (!res.ok) {
+      const txt = await res.text().catch(() => '')
+      throw new Error(`Guest session bootstrap failed (HTTP ${res.status}): ${txt.slice(0, 200)}`)
+    }
+    const data = (await res.json()) as { guest_token?: string | null }
+    if (data.guest_token) {
+      this.guestToken = data.guest_token
+    }
+    return this.guestToken
+  }
+
+  public async listSamples(): Promise<unknown> {
+    const res = await fetch(`${this.baseUrl}/api/samples`, {
+      headers: this.authHeaders()
+    })
+    if (!res.ok) throw new Error(`GET /api/samples failed (HTTP ${res.status})`)
+    return res.json()
+  }
+
+  public async getPricingPlans(): Promise<unknown> {
+    const res = await fetch(`${this.baseUrl}/api/billing/plans`, {
+      headers: this.authHeaders()
+    })
+    if (!res.ok) throw new Error(`GET /api/billing/plans failed (HTTP ${res.status})`)
+    return res.json()
+  }
+
+  public async runSample2dTo3d(sampleId: string): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const res = await fetch(`${this.baseUrl}/api/jobs/samples/${encodeURIComponent(sampleId)}?sync=1`, {
+      method: 'POST',
+      headers: this.authHeaders()
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/jobs/samples/${sampleId} failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.enrichJobResponse(body)
+  }
+
+  public async convertLocalDxfTo3dPreview(params: {
+    drawingPath: string
+    libraryStepPaths?: string[]
+    solverMode?: 'auto' | 'part_multiview' | 'equipment_3view'
+    projectionStandard?: 'first_angle' | 'third_angle'
+    deliverableTier?: 'standard_step' | 'bim_equipment_pack'
+  }): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const form = new FormData()
+    const absDrawing = path.resolve(params.drawingPath)
+    const drawingBytes = await fs.readFile(absDrawing)
+    form.append('files', new Blob([drawingBytes]), path.basename(absDrawing))
+
+    for (const libPath of params.libraryStepPaths ?? []) {
+      const absLib = path.resolve(libPath)
+      const libBytes = await fs.readFile(absLib)
+      form.append('library_files', new Blob([libBytes]), path.basename(absLib))
+    }
+
+    if (params.solverMode) form.append('solver_mode', params.solverMode)
+    if (params.projectionStandard) form.append('projection_standard', params.projectionStandard)
+    if (params.deliverableTier) form.append('deliverable_tier', params.deliverableTier)
+    form.append('sync', '1')
+
+    const res = await fetch(`${this.baseUrl}/api/jobs/cad-2d-to-3d`, {
+      method: 'POST',
+      headers: this.authHeaders(),
+      body: form
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/jobs/cad-2d-to-3d failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.enrichJobResponse(body)
+  }
+
+  public async runDiffSample(sampleId = 'mechanical_manifold'): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const res = await fetch(`${this.baseUrl}/api/diff/sample`, {
+      method: 'POST',
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ sample_id: sampleId })
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/diff/sample failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.sanitizeDiffResponse(body)
+  }
+
+  public async compareLocalDrawings(params: {
+    fileAPath: string
+    fileBPath: string
+    page?: number
+  }): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const form = new FormData()
+    const absA = path.resolve(params.fileAPath)
+    const absB = path.resolve(params.fileBPath)
+    const [bytesA, bytesB] = await Promise.all([fs.readFile(absA), fs.readFile(absB)])
+    form.append('file_a', new Blob([bytesA]), path.basename(absA))
+    form.append('file_b', new Blob([bytesB]), path.basename(absB))
+    if (params.page) form.append('page', String(params.page))
+    form.append('include_page_scan', 'false')
+
+    const res = await fetch(`${this.baseUrl}/api/diff/compare`, {
+      method: 'POST',
+      headers: this.authHeaders(),
+      body: form
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/diff/compare failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.sanitizeDiffResponse(body)
+  }
+
+  private enrichJobResponse(body: Record<string, unknown>): Record<string, unknown> {
+    const job = (body.job ?? {}) as Record<string, unknown>
+    const jobId = typeof job.id === 'string' ? job.id : null
+    const capability = typeof body.capability === 'string' ? body.capability : null
+    const previewUrl = jobId
+      ? `${this.baseUrl}/2d-to-3d?job=${encodeURIComponent(jobId)}${capability ? `&cap=${encodeURIComponent(capability)}` : ''}`
+      : `${this.baseUrl}/2d-to-3d`
+
+    return {
+      ok: Boolean(body.ok),
+      job_id: jobId,
+      status: job.status ?? null,
+      resolved_engine: job.resolved_engine ?? null,
+      deliverable_tier: job.deliverable_tier ?? null,
+      hlr_score: job.hlr_score ?? null,
+      hlr_passed: job.hlr_passed ?? null,
+      elapsed_ms: job.elapsed_ms ?? null,
+      metrics: job.metrics ?? null,
+      failure_code: job.failure_code ?? null,
+      failure_message: job.failure_message ?? null,
+      unlocked: Boolean(job.unlocked_at),
+      interactive_preview_and_unlock_url: previewUrl,
+      pricing_url: `${this.baseUrl}/pricing`,
+      commercial_note:
+        '3D preview and HLR verification are free. Editable B-Rep STEP/IFC deliverables unlock on app.mst-us.ai starting at $2.99 per file (non-confidential evaluation files only; confidential production & private PDM libraries run on-premise via NeuroBox D).'
+    }
+  }
+
+  private sanitizeDiffResponse(body: Record<string, unknown>): Record<string, unknown> {
+    // Strip large base64 data-URI images so MCP tool responses stay compact and fast for LLMs
+    const out: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(body)) {
+      if (typeof v === 'string' && v.length > 2000 && (v.startsWith('data:image/') || /^[A-Za-z0-9+/=]{2000,}$/.test(v.slice(0, 2048)))) {
+        out[k] = `<omitted_image_payload len=${v.length}>`
+      } else {
+        out[k] = v
+      }
+    }
+    out.visual_workbench_url = `${this.baseUrl}/drawing-diff`
+    return out
+  }
+}
