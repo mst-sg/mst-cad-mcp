@@ -1,7 +1,7 @@
 {
   "name": "@mst-sg/mst-cad-mcp",
-  "version": "0.1.0",
-  "description": "MIT-licensed MCP server for mechanical CAD engineers: offline DXF/STEP metadata inspection plus deterministic 2D DXF/DWG to 3D B-Rep STEP preview, library-driven STEP assembly, and 2D drawing revision diff via MST AI Engineer Cloud (app.mst-us.ai).",
+  "version": "0.2.0",
+  "description": "MIT-licensed MCP server for mechanical & semiconductor CAD engineers: offline DXF/STEP inspection, offline MIT SEMI F78 IGS 1.125\"/1.500\" 3D STEP catalog lookup, P&ID-to-3D semiconductor gas-box generation, 2D DXF/DWG to 3D B-Rep STEP preview, and 2D drawing revision diff via MST AI Engineer Cloud (app.mst-us.ai).",
   "type": "module",
   "main": "dist/src/index.js",
   "bin": {
@@ -32,6 +32,11 @@
     "revit",
     "ifc",
     "drawing-diff",
+    "semi-f78",
+    "igs",
+    "gas-box",
+    "pid",
+    "semiconductor",
     "mechanical-engineering"
   ],
   "author": "Moore Solution Technology Pte. Ltd. <sales@mst-sg.com>",

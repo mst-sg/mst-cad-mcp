@@ -4,13 +4,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { inspectDxfFile } from './local/dxfInspector.js'
 import { inspectStepFile } from './local/stepInspector.js'
+import { querySemiF78IgsCatalog } from './local/igsCatalog.js'
 import { MstCloudClient } from './cloud/client.js'
 
 const client = new MstCloudClient()
 
 const server = new McpServer({
   name: 'mst-cad-mcp',
-  version: '0.1.0'
+  version: '0.2.0'
 })
 
 function jsonResult(data: unknown) {
@@ -130,6 +131,62 @@ server.tool(
       return jsonResult(data)
     }
     const data = await client.runDiffSample(sample_id ?? 'mechanical_manifold')
+    return jsonResult(data)
+  }
+)
+
+server.tool(
+  'list_semi_f78_igs_parts',
+  '100% offline lookup of MST MIT-licensed clean-room SEMI F78 IGS 1.125" & 1.500" 3D STEP catalog (30 OpenCASCADE B-Rep substrate blocks & surface-mount valves/MFC/filters). Returns exact C-Seal port coordinates, 4x M4 bolt offsets, dimensions, SHA-256 hashes, and direct raw GitHub .STEP download URLs.',
+  {
+    igs_size: z
+      .enum(['1.125', '1.500'])
+      .optional()
+      .describe('Filter by SEMI F78 IGS modular width standard: 1.125" (28.58 mm) or 1.500" (38.10 mm)'),
+    kind: z
+      .enum(['block', 'component'])
+      .optional()
+      .describe('Filter by bottom substrate block ("block") or flat-bottom top-mount component ("component")'),
+    search: z
+      .string()
+      .optional()
+      .describe('Optional keyword filter, e.g. "mfc", "bridge", "regulator", "valve", "inlet"')
+  },
+  async ({ igs_size, kind, search }) => {
+    const result = querySemiF78IgsCatalog({ igs_size, kind, search })
+    return jsonResult(result)
+  }
+)
+
+server.tool(
+  'generate_pid_to_3d_gas_box',
+  'Generate a deterministic 3D semiconductor gas stick / gas box / VMB assembly (SEMI F78 IGS 1.125" or 1.500" surface-mount vs 1/4" VCR orbital-weld) from a built-in sample OR a NON-CONFIDENTIAL local P&ID PDF/DXF/PNG via MST AI Engineer Cloud (app.mst-us.ai/pid-to-3d). Returns 3D envelope dimensions, tubing length, B-Rep solid count, C-Seal/VCR mate count, Rule BOM metrics, and a live browser 3D preview URL.',
+  {
+    pid_path: z
+      .string()
+      .optional()
+      .describe('Optional local path to a NON-CONFIDENTIAL P&ID PDF/DXF/DWG/PNG. Omit to run a built-in public semiconductor gas-box sample.'),
+    sample_id: z
+      .enum(['sample-pid-sih4-purge-gasbox', 'sample-pid-n2-igs-stick', 'sample-pid-vmb-4drop'])
+      .optional()
+      .describe('Built-in public semiconductor P&ID sample when pid_path is omitted (default: sample-pid-sih4-purge-gasbox)'),
+    pid_interface: z
+      .enum(['igs_1125', 'igs_1500', 'vcr_14', 'vcr_38', 'vcr_12'])
+      .optional()
+      .describe('Interface standard override: igs_1125 (SEMI F78 1.125"), igs_1500 (SEMI F78 1.500"), or vcr_14/vcr_38/vcr_12 orbital-weld')
+  },
+  async ({ pid_path, sample_id, pid_interface }) => {
+    if (pid_path) {
+      const data = await client.convertLocalPidTo3dPreview({
+        pidPath: pid_path,
+        pidInterface: pid_interface
+      })
+      return jsonResult(data)
+    }
+    const data = await client.runPidSample3d({
+      sampleId: sample_id ?? 'sample-pid-sih4-purge-gasbox',
+      pidInterface: pid_interface
+    })
     return jsonResult(data)
   }
 )

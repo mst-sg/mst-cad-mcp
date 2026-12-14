@@ -93,6 +93,53 @@ export class MstCloudClient {
     return this.enrichJobResponse(body)
   }
 
+  public async runPidSample3d(params: {
+    sampleId?: string
+    pidInterface?: 'igs_1125' | 'igs_1500' | 'vcr_14' | 'vcr_38' | 'vcr_12'
+  } = {}): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const sampleId = params.sampleId ?? 'sample-pid-sih4-purge-gasbox'
+    const payload = params.pidInterface ? { pid_interface: params.pidInterface } : {}
+    const res = await fetch(`${this.baseUrl}/api/jobs/samples/${encodeURIComponent(sampleId)}?sync=1`, {
+      method: 'POST',
+      headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload)
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/jobs/samples/${sampleId} failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.enrichJobResponse(body)
+  }
+
+  public async convertLocalPidTo3dPreview(params: {
+    pidPath: string
+    pidInterface?: 'auto' | 'igs_1125' | 'igs_1500' | 'vcr_14' | 'vcr_38' | 'vcr_12'
+  }): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const form = new FormData()
+    const absPid = path.resolve(params.pidPath)
+    const pidBytes = await fs.readFile(absPid)
+    form.append('file', new Blob([pidBytes]), path.basename(absPid))
+    form.append('solver_mode', 'pid_to_3d')
+    form.append('deliverable_tier', 'pid_assembly_pack')
+    if (params.pidInterface && params.pidInterface !== 'auto') {
+      form.append('pid_interface', params.pidInterface)
+    }
+    form.append('sync', '1')
+
+    const res = await fetch(`${this.baseUrl}/api/jobs/pid-to-3d`, {
+      method: 'POST',
+      headers: this.authHeaders(),
+      body: form
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/jobs/pid-to-3d failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return this.enrichJobResponse(body)
+  }
+
   public async convertLocalDxfTo3dPreview(params: {
     drawingPath: string
     libraryStepPaths?: string[]
@@ -174,13 +221,16 @@ export class MstCloudClient {
     const job = (body.job ?? {}) as Record<string, unknown>
     const jobId = typeof job.id === 'string' ? job.id : null
     const capability = typeof body.capability === 'string' ? body.capability : null
+    const isPid = job.module_key === 'pid_to_3d' || job.solver_mode === 'pid_to_3d'
+    const route = isPid ? '/pid-to-3d' : '/2d-to-3d'
     const previewUrl = jobId
-      ? `${this.baseUrl}/2d-to-3d?job=${encodeURIComponent(jobId)}${capability ? `&cap=${encodeURIComponent(capability)}` : ''}`
-      : `${this.baseUrl}/2d-to-3d`
+      ? `${this.baseUrl}${route}?job=${encodeURIComponent(jobId)}${capability ? `&cap=${encodeURIComponent(capability)}` : ''}`
+      : `${this.baseUrl}${route}`
 
     return {
       ok: Boolean(body.ok),
       job_id: jobId,
+      module_key: job.module_key ?? null,
       status: job.status ?? null,
       resolved_engine: job.resolved_engine ?? null,
       deliverable_tier: job.deliverable_tier ?? null,
@@ -193,8 +243,9 @@ export class MstCloudClient {
       unlocked: Boolean(job.unlocked_at),
       interactive_preview_and_unlock_url: previewUrl,
       pricing_url: `${this.baseUrl}/pricing`,
-      commercial_note:
-        '3D preview and HLR verification are free. Editable B-Rep STEP/IFC deliverables unlock on app.mst-us.ai starting at $2.99 per file (non-confidential evaluation files only; confidential production & private PDM libraries run on-premise via NeuroBox D).'
+      commercial_note: isPid
+        ? 'Built-in P&ID samples include free 3D preview and free STEP/BOM/SOLIDWORKS macro ZIP download on app.mst-us.ai/pid-to-3d. MIT 30-part SEMI F78 IGS STEP library: https://github.com/mst-sg/semi-f78-igs-step-library. Confidential production P&IDs & private PDM libraries run on-premise via NeuroBox D.'
+        : '3D preview and HLR verification are free. Editable B-Rep STEP/IFC deliverables unlock on app.mst-us.ai starting at $2.99 per file (non-confidential evaluation files only; confidential production & private PDM libraries run on-premise via NeuroBox D).'
     }
   }
 

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { inspectDxfContent } from '../src/local/dxfInspector.js'
 import { inspectStepContent } from '../src/local/stepInspector.js'
+import { querySemiF78IgsCatalog } from '../src/local/igsCatalog.js'
 import { MstCloudClient } from '../src/cloud/client.js'
 
 const SAMPLE_ASCII_DXF = [
@@ -142,4 +143,25 @@ test('inspectStepContent detects multi-part AP242 STEP assemblies', () => {
 test('MstCloudClient defaults to production app.mst-us.ai origin', () => {
   const c = new MstCloudClient()
   assert.equal(c.getBaseUrl(), 'https://app.mst-us.ai')
+})
+
+test('querySemiF78IgsCatalog exposes all 30 MIT SEMI F78 IGS 1.125" & 1.500" parts offline', () => {
+  const all = querySemiF78IgsCatalog()
+  assert.equal(all.offline_only, true)
+  assert.equal(all.license, 'MIT')
+  assert.equal(all.total_catalog_parts, 30)
+  assert.equal(all.matched_count, 30)
+
+  const blocks = querySemiF78IgsCatalog({ kind: 'block' })
+  assert.equal(blocks.matched_count, 16)
+
+  const components = querySemiF78IgsCatalog({ kind: 'component' })
+  assert.equal(components.matched_count, 14)
+
+  const mfc1125 = querySemiF78IgsCatalog({ igs_size: '1.125', kind: 'component', search: 'mfc' })
+  assert.equal(mfc1125.matched_count, 1)
+  assert.equal(mfc1125.parts[0].partNumber, 'MST-IGS-1.125-MFC')
+  assert.equal(mfc1125.parts[0].ports.length, 2)
+  assert.equal(mfc1125.parts[0].bolt_offsets_xy?.length, 4)
+  assert.ok(mfc1125.parts[0].rawStepUrl.startsWith('https://raw.githubusercontent.com/mst-sg/semi-f78-igs-step-library/main/'))
 })

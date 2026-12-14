@@ -18,7 +18,9 @@ An MIT-licensed **Model Context Protocol (MCP)** server for mechanical CAD, BIM,
 | --- | --- | --- |
 | `inspect_dxf_local` | **Local (Offline)** | Parse AutoCAD version, `$INSUNITS`, bounding extents, layers, block count, entity counts, and 2D→3D readiness notes from a local `.dxf` file |
 | `inspect_step_local` | **Local (Offline)** | Parse ISO-10303-21 header (`AP203`/`AP214`/`AP242`), originating CAD software, product names, `MANIFOLD_SOLID_BREP`, `CYLINDRICAL_SURFACE`, and assembly occurrence counts |
-| `list_mst_samples` | Cloud API | List built-in public sample DXFs on `app.mst-us.ai` (CNC manifold block, weldment pipe frame, 3-view industrial blower, etc.) |
+| `list_semi_f78_igs_parts` | **Local (Offline)** | Query MST's MIT-licensed **SEMI F78 IGS 1.125" & 1.500" 3D STEP catalog** (30 clean-room substrate blocks & surface-mount valves/MFC/filters) with exact C-Seal port coordinates, 4× M4 bolt offsets, and direct `.STEP` download URLs |
+| `generate_pid_to_3d_gas_box` | Cloud Engine | Generate a 3D semiconductor **SEMI F78 IGS 1.125" / 1.500"** or **1/4" VCR** gas stick / gas box / VMB assembly + Rule BOM from built-in samples or a **non-confidential** local P&ID PDF/DXF via [app.mst-us.ai/pid-to-3d](https://app.mst-us.ai/pid-to-3d) |
+| `list_mst_samples` | Cloud API | List built-in public sample DXFs and semiconductor P&IDs on `app.mst-us.ai` for free 3D testing without uploading any files |
 | `run_sample_2d_to_3d` | Cloud Engine | Run a built-in sample through MST's deterministic OpenCASCADE 2D→3D engine + HLR re-projection verifier (free, no signup) |
 | `convert_2d_dxf_to_3d_preview` | Cloud Engine | Submit a **non-confidential** `.dxf`/`.dwg` (plus optional `.step`/`.stp` catalog fittings) to `app.mst-us.ai` for free 3D preview, HLR score, and `$2.99` STEP/IFC unlock link |
 | `compare_2d_drawings` | Cloud Engine | Compare two **non-confidential** 2D drawing revisions (`PDF`/`PNG`/`JPG`/`DXF`/`DWG`) or run a built-in mechanical/P&ID diff sample via DrawingDiff V2 |
