@@ -98,3 +98,8 @@ Optional environment variables:
 ## License
 
 [MIT](./LICENSE) © 2026 Moore Solution Technology Pte. Ltd.
+
+## Related Open-Source CAD Resources & Live Tools
+
+- **MIT SEMI F78 IGS 1.125" & 1.500" 3D STEP Library**: 30 clean-room OpenCASCADE B-Rep substrate blocks & surface-mount valves/MFC/filters + 2 assembled Gas Box packs (`STEP` + BOM CSV + SOLIDWORKS VBA macro) -> https://github.com/mst-sg/semi-f78-igs-step-library
+- **Live P&ID -> 3D Semiconductor Gas-Box Studio (Free 3D Preview, Zero Signup)**: 1-click switch between SEMI F78 IGS 1.125" / 1.500" and 1/4" VCR orbital-weld -> https://app.mst-us.ai/pid-to-3d
