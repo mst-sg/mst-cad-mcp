@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -132,4 +133,139 @@ export async function inspectStepFile(filePath: string): Promise<StepInspectionR
   const abs = path.resolve(filePath)
   const raw = await fs.readFile(abs)
   return inspectStepContent(raw, path.basename(abs))
+}
+
+async function collectStepFiles(dir: string, maxFiles: number, out: string[]): Promise<void> {
+  if (out.length >= maxFiles) return
+  const entries = await fs.readdir(dir, { withFileTypes: true })
+  entries.sort((a, b) => a.name.localeCompare(b.name))
+  for (const ent of entries) {
+    if (out.length >= maxFiles) break
+    const full = path.join(dir, ent.name)
+    if (ent.isDirectory()) {
+      if (!ent.name.startsWith('.') && ent.name !== 'node_modules') {
+        await collectStepFiles(full, maxFiles, out)
+      }
+    } else if (ent.isFile() && /\.(step|stp)$/i.test(ent.name)) {
+      out.push(full)
+    }
+  }
+}
+
+export interface LocalStepFolderAuditReport {
+  offline_only: true
+  network_calls: 0
+  scanned_folder: string
+  total_step_files: number
+  exact_duplicate_clusters: number
+  exact_redundant_files: number
+  topological_duplicate_clusters: number
+  topological_redundant_candidates: number
+  estimated_duplication_rate_pct: number
+  estimated_annual_savings_usd: number
+  cost_per_duplicate_usd: number
+  topological_clusters: Array<{
+    topo_signature: string
+    count: number
+    distinct_byte_hashes: number
+    faces: number
+    cylinders: number
+    planes: number
+    files: string[]
+  }>
+  note: string
+}
+
+export async function auditStepFolderLocal(
+  folderPath: string,
+  options: { costPerDuplicateUsd?: number; maxFiles?: number } = {}
+): Promise<LocalStepFolderAuditReport> {
+  const absDir = path.resolve(folderPath)
+  const costPerDup = options.costPerDuplicateUsd ?? 1500
+  const maxFiles = Math.min(Math.max(options.maxFiles ?? 500, 1), 5000)
+
+  const files: string[] = []
+  await collectStepFiles(absDir, maxFiles, files)
+
+  const bySha = new Map<string, string[]>()
+  const byTopo = new Map<
+    string,
+    { faces: number; cylinders: number; planes: number; shas: Set<string>; files: string[] }
+  >()
+
+  for (const f of files) {
+    const raw = await fs.readFile(f)
+    const sha = crypto.createHash('sha256').update(raw).digest('hex')
+    const rel = path.relative(absDir, f)
+    const rep = inspectStepContent(raw, path.basename(f))
+
+    const shaList = bySha.get(sha) ?? []
+    shaList.push(rel)
+    bySha.set(sha, shaList)
+
+    if (rep.counts.advanced_faces > 0) {
+      const sigPayload = JSON.stringify([
+        rep.counts.manifold_solid_breps,
+        rep.counts.advanced_faces,
+        rep.counts.planes,
+        rep.counts.cylindrical_surfaces,
+        rep.counts.open_shells,
+        rep.counts.assembly_occurrences
+      ])
+      const sig = crypto.createHash('sha1').update(sigPayload).digest('hex').slice(0, 12)
+      const bucket = byTopo.get(sig) ?? {
+        faces: rep.counts.advanced_faces,
+        cylinders: rep.counts.cylindrical_surfaces,
+        planes: rep.counts.planes,
+        shas: new Set<string>(),
+        files: []
+      }
+      bucket.shas.add(sha)
+      bucket.files.push(rel)
+      byTopo.set(sig, bucket)
+    }
+  }
+
+  let exactClusters = 0
+  let exactRedundant = 0
+  for (const list of bySha.values()) {
+    if (list.length > 1) {
+      exactClusters += 1
+      exactRedundant += list.length - 1
+    }
+  }
+
+  const topoClusters: LocalStepFolderAuditReport['topological_clusters'] = []
+  let topoRedundant = 0
+  for (const [sig, bucket] of byTopo.entries()) {
+    if (bucket.files.length > 1) {
+      topoRedundant += bucket.files.length - 1
+      topoClusters.push({
+        topo_signature: sig,
+        count: bucket.files.length,
+        distinct_byte_hashes: bucket.shas.size,
+        faces: bucket.faces,
+        cylinders: bucket.cylinders,
+        planes: bucket.planes,
+        files: bucket.files.slice(0, 20)
+      })
+    }
+  }
+  topoClusters.sort((a, b) => b.count - a.count || b.faces - a.faces)
+
+  return {
+    offline_only: true,
+    network_calls: 0,
+    scanned_folder: absDir,
+    total_step_files: files.length,
+    exact_duplicate_clusters: exactClusters,
+    exact_redundant_files: exactRedundant,
+    topological_duplicate_clusters: topoClusters.length,
+    topological_redundant_candidates: topoRedundant,
+    estimated_duplication_rate_pct: files.length > 0 ? Number(((topoRedundant / files.length) * 100).toFixed(2)) : 0,
+    estimated_annual_savings_usd: topoRedundant * costPerDup,
+    cost_per_duplicate_usd: costPerDup,
+    topological_clusters: topoClusters.slice(0, 25),
+    note: '100% offline topological pre-audit (0 network calls). For full CAD-kernel and orientation-invariant 0.07 ms 3D geometric fingerprint deduplication, try the demo at https://app.mst-us.ai/pdm-duplicate-search or deploy the On-Premise Docker edition.'
+  }
 }

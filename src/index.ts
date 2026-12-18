@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod'
 import { inspectDxfFile } from './local/dxfInspector.js'
-import { inspectStepFile } from './local/stepInspector.js'
+import { auditStepFolderLocal, inspectStepFile } from './local/stepInspector.js'
 import { querySemiF78IgsCatalog } from './local/igsCatalog.js'
 import { MstCloudClient } from './cloud/client.js'
 
@@ -11,7 +11,7 @@ const client = new MstCloudClient()
 
 const server = new McpServer({
   name: 'mst-cad-mcp',
-  version: '0.2.0'
+  version: '0.3.0'
 })
 
 function jsonResult(data: unknown) {
@@ -46,6 +46,90 @@ server.tool(
   async ({ file_path }) => {
     const report = await inspectStepFile(file_path)
     return jsonResult(report)
+  }
+)
+
+server.tool(
+  'audit_step_folder_local',
+  '100% offline local STEP folder duplicate pre-auditor (zero upload, zero network calls). Scans a local directory of .step/.stp files to detect exact byte duplicates and topological-signature duplicate candidates across opaque part numbers, plus estimated annual PDM cost savings.',
+  {
+    folder_path: z.string().min(1).describe('Absolute or relative path to a local folder containing .step/.stp files'),
+    cost_per_duplicate_usd: z
+      .number()
+      .int()
+      .min(50)
+      .max(50000)
+      .optional()
+      .describe('Estimated annual enterprise cost per redundant PDM part number in USD (default: 1500)'),
+    max_files: z.number().int().min(1).max(5000).optional().describe('Maximum STEP files to scan (default: 500)')
+  },
+  async ({ folder_path, cost_per_duplicate_usd, max_files }) => {
+    const report = await auditStepFolderLocal(folder_path, {
+      costPerDuplicateUsd: cost_per_duplicate_usd,
+      maxFiles: max_files
+    })
+    return jsonResult(report)
+  }
+)
+
+server.tool(
+  'get_brepa_status_and_benchmarks',
+  'Fetch live MST-BRepA v5-MechAware model status, benchmarks (MFCAD++ 99.87% mIoU, 83.95% 3D Port Seg, 84.27% 20-class part ID, 0.07 ms pure-CPU PDM 3D duplicate search, 100% SOLIDWORKS 2024 SP5 rebuild verification), and built-in public NIST/SEMI benchmark samples.',
+  {},
+  async () => {
+    const data = await client.getBrepaStatus()
+    return jsonResult(data)
+  }
+)
+
+server.tool(
+  'analyze_step_feature_tree',
+  'Run MST-BRepA v5-MechAware on a built-in public NIST/SEMI STEP sample or a NON-CONFIDENTIAL local .step/.stp/3D .dwg file to recover machining features, holes, 3D assembly ports, CNC DFM checks, 20-class part ID, and SOLIDWORKS 2024 SP5 Feature Tree macro preview. Do NOT upload ITAR/NDA/proprietary files.',
+  {
+    sample_id: z
+      .enum(['nist_ftc10', 'nist_ctc02', 'mst_igs_block', 'mst_igs_mfc'])
+      .optional()
+      .describe('Built-in public benchmark sample to run when step_path is omitted (default: nist_ftc10)'),
+    step_path: z
+      .string()
+      .min(1)
+      .optional()
+      .describe('Optional local path to a NON-CONFIDENTIAL .step, .stp, or 3D .dwg/.dxf file')
+  },
+  async ({ sample_id, step_path }) => {
+    const data = await client.analyzeStepFeatureTree({
+      sampleId: sample_id,
+      stepPath: step_path
+    })
+    return jsonResult(data)
+  }
+)
+
+server.tool(
+  'audit_pdm_3d_duplicates',
+  'Run MST-BRepA 0.07 ms pure-CPU 3D geometric fingerprint deduplication on the built-in Demo PDM Vault (demo_mode=true) or up to 20 NON-CONFIDENTIAL local .step/.stp/3D .dwg files. Returns duplicate clusters, design reuse pairs, and projected PDM savings. Do NOT upload confidential files.',
+  {
+    step_paths: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe('Optional local paths to up to 20 NON-CONFIDENTIAL .step/.stp/3D .dwg files. Omit to run the built-in Demo PDM Vault Audit.'),
+    demo_mode: z.boolean().optional().describe('Set true to run the built-in public Demo PDM Vault Audit'),
+    cost_per_duplicate_usd: z
+      .number()
+      .int()
+      .min(50)
+      .max(50000)
+      .optional()
+      .describe('Estimated annual cost per redundant PDM part number in USD (default: 1500)')
+  },
+  async ({ step_paths, demo_mode, cost_per_duplicate_usd }) => {
+    const data = await client.auditPdmDuplicates({
+      stepPaths: step_paths,
+      demoMode: demo_mode ?? !(step_paths && step_paths.length > 0),
+      costPerDuplicateUsd: cost_per_duplicate_usd
+    })
+    return jsonResult(data)
   }
 )
 

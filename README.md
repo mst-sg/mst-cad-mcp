@@ -6,19 +6,23 @@ An MIT-licensed **Model Context Protocol (MCP)** server for mechanical CAD, BIM,
 - **Cloud 2D CAD → Editable 3D STEP & Drawing Diff (`app.mst-us.ai`):** connect Claude Desktop, Cursor, Claude Code, Windsurf, or Antigravity to [MST AI Engineer Cloud](https://app.mst-us.ai/2d-to-3d) for deterministic OpenCASCADE 2D DXF/DWG-to-B-Rep STEP preview, HLR projection scoring, library-driven STEP assembly (built-in catalog or BYO `.step` parts), Revit/IFC clearance envelopes, and pixel-accurate 2D drawing revision diff.
 
 > **Privacy & Deployment Boundary:**
-> - `inspect_dxf_local` and `inspect_step_local` run **100% locally offline**.
-> - Cloud conversion & diff tools send files to `https://app.mst-us.ai` and are intended strictly for **built-in samples and non-confidential evaluation files**. Do **not** upload ITAR, NDA, or proprietary customer drawings to the public cloud.
-> - Editable `.step` / `.ifc` downloads unlock on `app.mst-us.ai` starting at **$2.99 per file** (free 3D preview & HLR verification on every run). Confidential production drawings and private PDM/SOLIDWORKS libraries are supported via MST's on-premise **NeuroBox D** deployment ([details](https://mst-us.ai/product/)).
+> - `inspect_dxf_local`, `inspect_step_local`, `audit_step_folder_local`, and `list_semi_f78_igs_parts` run **100% locally offline (zero network calls)**.
+> - Cloud tools send files to `https://app.mst-us.ai` and are intended strictly for **built-in public benchmarks and non-confidential evaluation files**. Do **not** upload ITAR, NDA, or proprietary customer drawings to the public cloud.
+> - Confidential production drawings, air-gapped PDM 3D deduplication, and private SOLIDWORKS/P&ID libraries are supported via MST's on-premise **NeuroBox D / Docker** deployment ([details](https://mst-us.ai/product/)).
 
 ---
 
-## Available MCP Tools
+## Available MCP Tools (13 Tools)
 
 | Tool | Runs Where | What it does |
 | --- | --- | --- |
 | `inspect_dxf_local` | **Local (Offline)** | Parse AutoCAD version, `$INSUNITS`, bounding extents, layers, block count, entity counts, and 2D→3D readiness notes from a local `.dxf` file |
 | `inspect_step_local` | **Local (Offline)** | Parse ISO-10303-21 header (`AP203`/`AP214`/`AP242`), originating CAD software, product names, `MANIFOLD_SOLID_BREP`, `CYLINDRICAL_SURFACE`, and assembly occurrence counts |
+| `audit_step_folder_local` | **Local (Offline)** | Scan an entire local folder of `.step`/`.stp` files (0 network calls) to detect exact & topological-signature duplicate candidates + estimated annual PDM cost savings |
 | `list_semi_f78_igs_parts` | **Local (Offline)** | Query MST's MIT-licensed **SEMI F78 IGS 1.125" & 1.500" 3D STEP catalog** (30 clean-room substrate blocks & surface-mount valves/MFC/filters) with exact C-Seal port coordinates, 4× M4 bolt offsets, and direct `.STEP` download URLs |
+| `get_brepa_status_and_benchmarks` | Cloud API | Fetch live **MST-BRepA v5-MechAware** benchmarks (`93,386` B-Rep graphs, MFCAD++ `99.87%`, Port Seg `83.95%`, 20-class Top-1 `84.27%`, SW2024 `100%` rebuild) & built-in public NIST/SEMI samples |
+| `analyze_step_feature_tree` | Cloud Engine | Run **MST-BRepA v5** on public NIST/SEMI samples (`nist_ftc10`, `nist_ctc02`, `mst_igs_block`, `mst_igs_mfc`) or a non-confidential `.step`/3D `.dwg` for machining features, CNC DFM, 3D ports & SOLIDWORKS 2024 SP5 macro preview |
+| `audit_pdm_3d_duplicates` | Cloud Engine | Run **0.07 ms pure-CPU 3D geometric fingerprint deduplication** on the Demo PDM Vault or up to 20 non-confidential `.step`/3D `.dwg` files via [app.mst-us.ai/pdm-duplicate-search](https://app.mst-us.ai/pdm-duplicate-search) |
 | `generate_pid_to_3d_gas_box` | Cloud Engine | Generate a 3D semiconductor **SEMI F78 IGS 1.125" / 1.500"** or **1/4" VCR** gas stick / gas box / VMB assembly + Rule BOM from built-in samples or a **non-confidential** local P&ID PDF/DXF via [app.mst-us.ai/pid-to-3d](https://app.mst-us.ai/pid-to-3d) |
 | `list_mst_samples` | Cloud API | List built-in public sample DXFs and semiconductor P&IDs on `app.mst-us.ai` for free 3D testing without uploading any files |
 | `run_sample_2d_to_3d` | Cloud Engine | Run a built-in sample through MST's deterministic OpenCASCADE 2D→3D engine + HLR re-projection verifier (free, no signup) |
@@ -103,5 +107,8 @@ Optional environment variables:
 
 ## Related Open-Source CAD Resources & Live Tools
 
+- **MST-BRepA v5 Benchmarks & Offline STEP Audit Kit (MIT)**: Live NIST/SEMI reproducibility verifier, verified SOLIDWORKS 2024 SP5 `.bas` macro outputs & offline STEP folder duplicate auditor -> https://github.com/mst-sg/mst-brepa-benchmark
+- **Live Dumb STEP → SOLIDWORKS Feature Tree (`MST-BRepA v5`)**: https://app.mst-us.ai/step-to-feature-tree (benchmarks: https://app.mst-us.ai/benchmarks/mst-brepa-v3)
+- **Live PDM 3D Duplicate Audit (`0.07 ms` Pure CPU)**: https://app.mst-us.ai/pdm-duplicate-search
 - **MIT SEMI F78 IGS 1.125" & 1.500" 3D STEP Library**: 30 clean-room OpenCASCADE B-Rep substrate blocks & surface-mount valves/MFC/filters + 2 assembled Gas Box packs (`STEP` + BOM CSV + SOLIDWORKS VBA macro) -> https://github.com/mst-sg/semi-f78-igs-step-library
 - **Live P&ID -> 3D Semiconductor Gas-Box Studio (Free 3D Preview, Zero Signup)**: 1-click switch between SEMI F78 IGS 1.125" / 1.500" and 1/4" VCR orbital-weld -> https://app.mst-us.ai/pid-to-3d

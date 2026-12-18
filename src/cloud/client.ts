@@ -16,7 +16,7 @@ export class MstCloudClient {
   constructor(config: MstCloudClientConfig = {}) {
     this.baseUrl = (config.baseUrl ?? process.env.MST_CAD_BASE_URL ?? 'https://app.mst-us.ai').replace(/\/+$/, '')
     this.bearerToken = config.bearerToken ?? process.env.MST_CAD_TOKEN ?? null
-    this.userAgent = config.userAgent ?? 'MST-CAD-MCP/0.1.0 (https://github.com/mst-sg/mst-cad-mcp)'
+    this.userAgent = config.userAgent ?? 'MST-CAD-MCP/0.3.0 (https://github.com/mst-sg/mst-cad-mcp)'
   }
 
   public getBaseUrl(): string {
@@ -78,6 +78,95 @@ export class MstCloudClient {
     })
     if (!res.ok) throw new Error(`GET /api/billing/plans failed (HTTP ${res.status})`)
     return res.json()
+  }
+
+  public async getBrepaStatus(): Promise<Record<string, unknown>> {
+    const res = await fetch(`${this.baseUrl}/api/brepa/status`, {
+      headers: this.authHeaders()
+    })
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) throw new Error(`GET /api/brepa/status failed (HTTP ${res.status})`)
+    return {
+      ...body,
+      workbench_url: `${this.baseUrl}/step-to-feature-tree`,
+      pdm_dedup_url: `${this.baseUrl}/pdm-duplicate-search`,
+      benchmarks_url: `${this.baseUrl}/benchmarks/mst-brepa-v3`
+    }
+  }
+
+  public async analyzeStepFeatureTree(params: {
+    sampleId?: 'nist_ftc10' | 'nist_ctc02' | 'mst_igs_block' | 'mst_igs_mfc'
+    stepPath?: string
+  }): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    let res: Response
+    if (params.stepPath) {
+      const form = new FormData()
+      const absPath = path.resolve(params.stepPath)
+      const bytes = await fs.readFile(absPath)
+      form.append('file', new Blob([bytes]), path.basename(absPath))
+      res = await fetch(`${this.baseUrl}/api/brepa/analyze-step`, {
+        method: 'POST',
+        headers: this.authHeaders(),
+        body: form
+      })
+    } else {
+      res = await fetch(`${this.baseUrl}/api/brepa/analyze-step`, {
+        method: 'POST',
+        headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ sample_id: params.sampleId ?? 'nist_ftc10' })
+      })
+    }
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/brepa/analyze-step failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return {
+      ...body,
+      workbench_url: `${this.baseUrl}/step-to-feature-tree`,
+      commercial_note:
+        '3D B-Rep feature recognition, CNC DFM, 3D port detection, and interactive preview are free on public/non-confidential files. Full SOLIDWORKS 2024 SP5 native macro export unlocks for 1 credit on app.mst-us.ai; confidential production models run air-gapped On-Premise via Docker / NeuroBox D.'
+    }
+  }
+
+  public async auditPdmDuplicates(params: {
+    stepPaths?: string[]
+    demoMode?: boolean
+    costPerDuplicateUsd?: number
+  }): Promise<Record<string, unknown>> {
+    await this.ensureGuestSession()
+    const costPerDup = params.costPerDuplicateUsd ?? 1500
+    let res: Response
+    if (params.stepPaths && params.stepPaths.length > 0 && !params.demoMode) {
+      const form = new FormData()
+      form.append('cost_per_duplicate_usd', String(costPerDup))
+      for (const p of params.stepPaths.slice(0, 20)) {
+        const absPath = path.resolve(p)
+        const bytes = await fs.readFile(absPath)
+        form.append('files', new Blob([bytes]), path.basename(absPath))
+      }
+      res = await fetch(`${this.baseUrl}/api/brepa/batch-dedup`, {
+        method: 'POST',
+        headers: this.authHeaders(),
+        body: form
+      })
+    } else {
+      res = await fetch(`${this.baseUrl}/api/brepa/batch-dedup`, {
+        method: 'POST',
+        headers: this.authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ demo_mode: true, cost_per_duplicate_usd: costPerDup })
+      })
+    }
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>
+    if (!res.ok) {
+      throw new Error(`POST /api/brepa/batch-dedup failed (HTTP ${res.status}): ${JSON.stringify(body).slice(0, 300)}`)
+    }
+    return {
+      ...body,
+      workbench_url: `${this.baseUrl}/pdm-duplicate-search`,
+      on_premise_note:
+        'For confidential corporate PDM vaults (10,000+ parts), deploy the air-gapped 0.07 ms pure-CPU Docker engine on-premise with zero external data transfer.'
+    }
   }
 
   public async runSample2dTo3d(sampleId: string): Promise<Record<string, unknown>> {

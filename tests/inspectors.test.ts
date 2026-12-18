@@ -1,7 +1,10 @@
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { inspectDxfContent } from '../src/local/dxfInspector.js'
-import { inspectStepContent } from '../src/local/stepInspector.js'
+import { auditStepFolderLocal, inspectStepContent } from '../src/local/stepInspector.js'
 import { querySemiF78IgsCatalog } from '../src/local/igsCatalog.js'
 import { MstCloudClient } from '../src/cloud/client.js'
 
@@ -164,4 +167,26 @@ test('querySemiF78IgsCatalog exposes all 30 MIT SEMI F78 IGS 1.125" & 1.500" par
   assert.equal(mfc1125.parts[0].ports.length, 2)
   assert.equal(mfc1125.parts[0].bolt_offsets_xy?.length, 4)
   assert.ok(mfc1125.parts[0].rawStepUrl.startsWith('https://raw.githubusercontent.com/mst-sg/semi-f78-igs-step-library/main/'))
+})
+
+test('auditStepFolderLocal detects exact and topological STEP duplicates completely offline', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'mst-cad-mcp-audit-'))
+  try {
+    await fs.writeFile(path.join(tmpDir, 'PN-1001.step'), SAMPLE_STEP_PART, 'utf8')
+    await fs.writeFile(path.join(tmpDir, 'PN-2002_copy.step'), SAMPLE_STEP_PART, 'utf8')
+    await fs.writeFile(
+      path.join(tmpDir, 'PN-3003_renamed.stp'),
+      SAMPLE_STEP_PART.replace('FJK-ELBOW-025', 'SUPPLIER-ALT-99'),
+      'utf8'
+    )
+    const report = await auditStepFolderLocal(tmpDir, { costPerDuplicateUsd: 1000 })
+    assert.equal(report.offline_only, true)
+    assert.equal(report.network_calls, 0)
+    assert.equal(report.total_step_files, 3)
+    assert.equal(report.exact_redundant_files, 1)
+    assert.equal(report.topological_redundant_candidates, 2)
+    assert.equal(report.estimated_annual_savings_usd, 2000)
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true })
+  }
 })
