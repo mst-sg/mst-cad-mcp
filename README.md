@@ -1,6 +1,21 @@
 # MST CAD MCP Server (`@mst-sg/mst-cad-mcp`)
 
+[![mst-sg/mst-cad-mcp MCP server](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Hugging Face MST-BRepA v5](https://img.shields.io/badge/Hugging_Face-MST--BRepA--v5-ffd21e?logo=huggingface&logoColor=black)](https://huggingface.co/mst-sg/MST-BRepA-v5-MechAware)
+
 An MIT-licensed **Model Context Protocol (MCP)** server for mechanical CAD, BIM, and engineering drawing workflows:
+
+## Glama MCP Server Listing
+
+View the verified server listing on [Glama (`@mst-sg/mst-cad-mcp`)](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp) to:
+
+- browse all 13 CAD tools, schemas, and quality/maintenance scores before installing
+- test the server online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
+
+<a href="https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp/badges/card.svg" alt="MST CAD MCP server" />
+</a>
 
 - **100% Offline Local CAD Inspectors (zero upload):** inspect local `.dxf` drawings (AutoCAD version, `$INSUNITS`, extents, layers, blocks, entity breakdown, 2D→3D readiness hints) and local `.step`/`.stp` models (ISO-10303-21 schema AP203/AP214/AP242, originating CAD system, B-Rep solid/face/cylindrical surface & assembly occurrence counts) without sending files over the network.
 - **Cloud 2D CAD → Editable 3D STEP & Drawing Diff (`app.mst-us.ai`):** connect Claude Desktop, Cursor, Claude Code, Windsurf, or Antigravity to [MST AI Engineer Cloud](https://app.mst-us.ai/2d-to-3d) for deterministic OpenCASCADE 2D DXF/DWG-to-B-Rep STEP preview, HLR projection scoring, library-driven STEP assembly (built-in catalog or BYO `.step` parts), Revit/IFC clearance envelopes, and pixel-accurate 2D drawing revision diff.

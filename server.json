@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mst-sg/mst-cad-mcp",
+  "title": "MST CAD MCP Server",
+  "description": "MIT-licensed MCP server (13 tools) for mechanical & semiconductor CAD: offline DXF/STEP inspection, offline STEP folder duplicate audit, SEMI F78 IGS 3D catalog, MST-BRepA v5 STEP-to-SolidWorks feature tree, CNC DFM, 0.07 ms PDM 3D dedup & P&ID-to-3D.",
+  "repository": {
+    "url": "https://github.com/mst-sg/mst-cad-mcp",
+    "source": "github"
+  },
+  "version": "0.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@mst-sg/mst-cad-mcp",
+      "version": "0.3.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
