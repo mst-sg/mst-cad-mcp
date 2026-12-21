@@ -10,7 +10,7 @@ An MIT-licensed **Model Context Protocol (MCP)** server for mechanical CAD, BIM,
 
 View the verified server listing on [Glama (`@mst-sg/mst-cad-mcp`)](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp) to:
 
-- browse all 13 CAD tools, schemas, and quality/maintenance scores before installing
+- browse all 13 CAD tools, schemas, and verified Glama ratings (`A` tool definitions / `A` security & metadata / `B` maintenance) before installing
 - test the server online using [Glama MCP Inspector](https://glama.ai/mcp/inspector)
 
 <a href="https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp">
@@ -127,3 +127,5 @@ Optional environment variables:
 - **Live PDM 3D Duplicate Audit (`0.07 ms` Pure CPU)**: https://app.mst-us.ai/pdm-duplicate-search
 - **MIT SEMI F78 IGS 1.125" & 1.500" 3D STEP Library**: 30 clean-room OpenCASCADE B-Rep substrate blocks & surface-mount valves/MFC/filters + 2 assembled Gas Box packs (`STEP` + BOM CSV + SOLIDWORKS VBA macro) -> https://github.com/mst-sg/semi-f78-igs-step-library
 - **Live P&ID -> 3D Semiconductor Gas-Box Studio (Free 3D Preview, Zero Signup)**: 1-click switch between SEMI F78 IGS 1.125" / 1.500" and 1/4" VCR orbital-weld -> https://app.mst-us.ai/pid-to-3d
+- **Live AI Assembly Mates & 16p/32p/40p Gas-Stick Chains (Zero Face IDs, Pure CPU)**: Dumb `.step` → `AddMate5` JSON + OpenCASCADE zero-clash reranking (`93.0%` pairwise symmetry-exact; `16p` `15/15` POS & `0/29` clashes; `32p`/`40p` anonymized chains with honest `13p` & OOD limits) -> https://app.mst-us.ai/assembly-mates?utm_source=github&utm_medium=repo&utm_campaign=mst_cad_mcp
+- **MST-BRepA v5 Technical Report (Zenodo Permanent DOI)**: https://doi.org/10.5281/zenodo.25472231
