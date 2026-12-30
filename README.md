@@ -1,10 +1,30 @@
 # MST CAD MCP Server (`@mst-sg/mst-cad-mcp`)
 
 [![mst-sg/mst-cad-mcp MCP server](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp/badges/score.svg)](https://glama.ai/mcp/servers/mst-sg/mst-cad-mcp)
+[![MST AI Engineer v2.6](https://img.shields.io/badge/MST_AI_Engineer-v2.6_Changelog-10b981?style=flat-square)](https://app.mst-us.ai/changelog?utm_source=github&utm_medium=repo&utm_campaign=mst_cad_mcp)
+[![GrabCAD Native .SLDASM](https://img.shields.io/badge/GrabCAD-22--Part_.SLDASM_Proof-0ea5e9?style=flat-square)](https://grabcad.com/library/sih4-purge-bridge-semiconductor-gasbox-assembly-solidworks-2024-sldasm-1)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25472231.svg)](https://doi.org/10.5281/zenodo.25472231)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Hugging Face MST-BRepA v5](https://img.shields.io/badge/Hugging_Face-MST--BRepA--v5-ffd21e?logo=huggingface&logoColor=black)](https://huggingface.co/mst-sg/MST-BRepA-v5-MechAware)
 
-An MIT-licensed **Model Context Protocol (MCP)** server for mechanical CAD, BIM, and engineering drawing workflows:
+An MIT-licensed **Model Context Protocol (MCP)** server connecting **Claude Desktop, Cursor, Claude Code, Windsurf, and Antigravity** to real **OpenCASCADE B-Rep CAD geometry** (watertight `.STEP` AP214, native editable **SOLIDWORKS** Feature Tree macros, 2D HLR verification, and verified Excel BOMs — **not unusable AI meshes**).
+
+<p align="center">
+  <img src="./assets/01_v26_industrial_cad_breakthroughs.png" alt="MST AI Engineer v2.6 Real-World Industrial CAD & BOM Breakthroughs" width="100%" />
+</p>
+
+> **What's New in [`MST AI Engineer v2.6`](https://app.mst-us.ai/changelog?utm_source=github&utm_medium=repo&utm_campaign=mst_cad_mcp) (Dec 30, 2026):**
+> - **`MST-CAD 2.6`** — AI Multi-Page AutoCAD SHX PDF Auto-Split (`21 pages, 0 selectable text → 30.9s` auto-split 3D + `6.3s` zero-reupload per-page switch) & 22k-curve factory DWG layouts → multi-body 3D STEP in `13.7s`.
+> - **`MST-BRepA 5.2`** — Multi-Z Stepped STEP → Native SOLIDWORKS Feature Tree (`21.2% → 89.6%` volumetric IoU, `95.7%` volume match) + `0.07 ms` pure-CPU PDM 3D duplicate audit + ID-free `AddMate5` assembly poses.
+> - **`MST-PID 2.1`** — Semiconductor P&ID → zero-collision native `.SLDASM` GasBox ([verify 22 native SOLIDWORKS 2024 parts on GrabCAD](https://grabcad.com/library/sih4-purge-bridge-semiconductor-gasbox-assembly-solidworks-2024-sldasm-1)).
+> - **`MST-BOM 2.4`** — 100% vector-exact CAD tables + HD Vision MTO for SHX electrical switchgear SLDs (`0 → 57 rows` at `~6s/sheet`, cover pages auto-filtered).
+> - **Launch Bonus**: Redeem promo code **`PH2027`** (or **`HN2027`**) on [app.mst-us.ai/account](https://app.mst-us.ai/account) for **3 free STEP / SOLIDWORKS macro unlock credits**.
+
+<details>
+<summary><strong>Why Factories Can't Use AI Meshes — Consumer 3D Mesh vs. MST Neuro-Symbolic B-Rep</strong></summary>
+<br />
+<img src="./assets/02_mesh_ai_vs_mst_brep_matrix.png" alt="Consumer 3D Mesh vs MST Neuro-Symbolic B-Rep" width="100%" />
+</details>
 
 ## Glama MCP Server Listing
 
