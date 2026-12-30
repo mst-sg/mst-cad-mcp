@@ -6,6 +6,8 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25472231.svg)](https://doi.org/10.5281/zenodo.25472231)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Hugging Face MST-BRepA v5](https://img.shields.io/badge/Hugging_Face-MST--BRepA--v5-ffd21e?logo=huggingface&logoColor=black)](https://huggingface.co/mst-sg/MST-BRepA-v5-MechAware)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-mst-sg-mst-cad-mcp-21eef877/badge.svg)](https://www.tensorblock.co/mcp/servers/github-mst-sg-mst-cad-mcp-21eef877)
+
 
 An MIT-licensed **Model Context Protocol (MCP)** server connecting **Claude Desktop, Cursor, Claude Code, Windsurf, and Antigravity** to real **OpenCASCADE B-Rep CAD geometry** (watertight `.STEP` AP214, native editable **SOLIDWORKS** Feature Tree macros, 2D HLR verification, and verified Excel BOMs — **not unusable AI meshes**).
 
